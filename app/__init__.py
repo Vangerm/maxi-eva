@@ -1,0 +1,1 @@
+"""Maxi-Eva bot service."""
