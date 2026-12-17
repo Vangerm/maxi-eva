@@ -54,6 +54,13 @@ class Settings:
     eva_ca_bundle: str
     eva_timeout: int
 
+    # MCP-сервер между ботом Mattermost и поиском по Eva/локальной моделью
+    mcp_enabled: bool
+    mcp_url: str
+    mcp_timeout: float
+    mcp_host: str
+    mcp_port: int
+
     # Поиск, кэш, конкурентность
     kb_path: Path
     search_max_results: int
@@ -87,6 +94,11 @@ def load_settings() -> Settings:
         eva_verify_ssl=_bool("EVA_VERIFY_SSL", True),
         eva_ca_bundle=os.getenv("EVA_CA_BUNDLE", "").strip(),
         eva_timeout=_int("EVA_TIMEOUT", 15),
+        mcp_enabled=_bool("MCP_ENABLED", False),
+        mcp_url=os.getenv("MCP_URL", "http://127.0.0.1:8765/mcp").strip(),
+        mcp_timeout=float(os.getenv("MCP_TIMEOUT", "15")),
+        mcp_host=os.getenv("MCP_HOST", "127.0.0.1").strip(),
+        mcp_port=_int("MCP_PORT", 8765),
         kb_path=kb_path,
         search_max_results=_int("SEARCH_MAX_RESULTS", 5),
         search_snippet_len=_int("SEARCH_SNIPPET_LEN", 300),

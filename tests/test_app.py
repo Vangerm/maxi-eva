@@ -18,6 +18,7 @@ def make_app():
         kb_path=PROJECT_ROOT / "data" / "kb",
         mattermost_command_token="test-command-token",
         app_env="test",
+        mcp_enabled=False,
         eva_timeout=5,
         search_max_results=3,
     )

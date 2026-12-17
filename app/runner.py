@@ -24,6 +24,7 @@ from app.formatting import format_error, format_search_response
 from app.mattermost.client import MattermostClient
 from app.mattermost.payload import help_text
 from app.mattermost.websocket import MattermostWebSocketListener
+from app.mcp_client import MCPKnowledgeClient
 from app.tasks import AsyncJobQueue
 
 logger = logging.getLogger("app.runner")
@@ -86,8 +87,11 @@ class BotRunner:
             snippet_len=cfg.search_snippet_len,
         )
         self.cache = TTLCache(ttl=cfg.search_cache_ttl)
-        self.queue = AsyncJobQueue(maxsize=100, workers=4)
+        self.queue = AsyncJobQueue(
+            maxsize=100, workers=max(4, cfg.eva_max_concurrency)
+        )
         self.semaphore = asyncio.Semaphore(cfg.eva_max_concurrency)
+        self.mcp_client = MCPKnowledgeClient(cfg) if cfg.mcp_enabled else None
         self.client: Optional[MattermostClient] = None
         self.listener: Optional[MattermostWebSocketListener] = None
         self.bot_id = ""
@@ -103,6 +107,10 @@ class BotRunner:
     async def _search(self, query: str):
         async def factory():
             async with self.semaphore:
+                if self.mcp_client is not None:
+                    return await self.mcp_client.search(
+                        query, limit=self.cfg.search_max_results
+                    )
                 return await asyncio.to_thread(self.search_service.search, query)
 
         key = f"search:{query.lower()}:{self.cfg.search_max_results}"
@@ -333,11 +341,12 @@ class BotRunner:
         self.bot_id = str(me.get("id") or "")
         self.bot_username = str(me.get("username") or self.bot_username)
         logger.info(
-            "Бот запущен: id=%s username=%s url=%s transport=%s kb=%s",
+            "Бот запущен: id=%s username=%s url=%s transport=%s backend=%s kb=%s",
             self.bot_id,
             self.bot_username,
             self.cfg.mattermost_url,
             self.cfg.mattermost_transport,
+            f"mcp:{self.cfg.mcp_url}" if self.cfg.mcp_enabled else "direct",
             self.search_service.kb.kb_path,
         )
 

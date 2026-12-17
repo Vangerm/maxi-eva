@@ -14,6 +14,12 @@
 
 - HTTP endpoint `/integrations/mattermost/eva-search` для slash-команды
   `/eva` (FastAPI).
+- MCP-сервер (`app/mcp_server.py`) между Mattermost-ботом и поиском по
+  базе знаний: инструменты `search_eva`, `answer_eva_question`, `health_eva`;
+  транспорт Streamable HTTP (`http://127.0.0.1:8765/mcp`) или stdio.
+- MCP-клиент бота (`app/mcp_client.py`): при `MCP_ENABLED=true` поиск идёт
+  через MCP-сервер, который сейчас работает поверх фейковой базы `data/kb/`,
+  а позже будет подключать локальную модель/EvaTeam API.
 - Локальный раннер `app.runner`: ответы в DM и канальных упоминаниях через
   Mattermost REST API v4 (`POST /api/v4/posts`), транспорт `polling` или
   `websocket`.
@@ -62,12 +68,24 @@ python scripts/check_mattermost.py --channel-id <channel_id> --post "Прове�
 # тесты
 pytest
 
+# MCP-сервер для взаимодействия бота с поиском по базе знаний
+.venv/bin/python -m app.mcp_server --transport streamable-http --host 127.0.0.1 --port 8765
+
 # локальный запуск сервиса (HTTP endpoint для slash-команды)
 uvicorn app.main:app --host 127.0.0.1 --port 8080
 
 # локальный запуск слушателя сообщений (WebSocket + ответы через REST API)
 .venv/bin/python -m app.runner
+
+# нагрузочный тест: несколько пользователей одновременно в разных чатах
+.venv/bin/python scripts/concurrency_benchmark.py
 ```
+
+При `MCP_ENABLED=true` (см. `.env.example`/`!env/maxi-eva.env`) бот и
+HTTP-endpoint вызывают MCP-сервер по `MCP_URL`. Если `MCP_ENABLED=false`,
+используется прямой поиск `app/eva/search.py` (удобно для unit-тестов).
+MCP-сервер также можно запустить в stdio-режиме:
+`python -m app.mcp_server --transport stdio`.
 
 В режиме `.venv/bin/python -m app.runner` бот отвечает:
 - на любое сообщение в личных сообщениях (DM) боту;
@@ -130,6 +148,13 @@ docker run --rm --env-file !env/maxi-eva.env maxi-eva:local \
   python -m app.runner
 ```
 
+MCP-сервер при необходимости запускается отдельным контейнером:
+
+```bash
+docker run --rm -p 8765:8765 --env-file !env/maxi-eva.env maxi-eva:local \
+  python -m app.mcp_server --transport streamable-http --host 0.0.0.0 --port 8765
+```
+
 ## Сборка через Make
 
 ```bash
@@ -137,7 +162,9 @@ make venv       # создать .venv
 make install    # установить зависимости
 make test       # запустить тесты
 make run        # FastAPI endpoint
+make mcp        # MCP-сервер (порт 8765)
 make bot        # локальный раннер бота
+make bench      # нагрузочный тест одновременных запросов/чатов
 make docker-build
 ```
 

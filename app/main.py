@@ -14,6 +14,7 @@ from app.eva.search import SearchService
 from app.formatting import format_error, format_search_response
 from app.mattermost.payload import help_text, parse_payload
 from app.mattermost.verify import verify_token
+from app.mcp_client import MCPKnowledgeClient
 
 logger = logging.getLogger("app")
 
@@ -37,11 +38,13 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     )
     cache = TTLCache(ttl=cfg.search_cache_ttl)
     eva_semaphore = asyncio.Semaphore(cfg.eva_max_concurrency)
+    mcp_client = MCPKnowledgeClient(cfg) if cfg.mcp_enabled else None
 
     app.state.settings = cfg
     app.state.search_service = search_service
     app.state.cache = cache
     app.state.eva_semaphore = eva_semaphore
+    app.state.mcp_client = mcp_client
 
     @app.get("/healthz")
     async def healthz() -> Dict[str, Any]:
@@ -49,6 +52,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             "status": "ok",
             "kb_documents": len(search_service.kb.all()),
             "kb_path": str(search_service.kb.kb_path),
+            "mcp_enabled": cfg.mcp_enabled,
         }
 
     @app.post("/integrations/mattermost/eva-search")
@@ -92,6 +96,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         try:
             async def run_search() -> Any:
                 async with eva_semaphore:
+                    if mcp_client is not None:
+                        return await mcp_client.search(query, limit=cfg.search_max_results)
                     return await asyncio.to_thread(search_service.search, query)
 
             results = await asyncio.wait_for(
