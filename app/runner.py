@@ -19,7 +19,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from app.cache import TTLCache
 from app.config import Settings, get_settings
-from app.eva.search import SearchService
+from app.eva.service import EvaKnowledgeService
 from app.formatting import format_error, format_search_response
 from app.mattermost.client import MattermostClient
 from app.mattermost.payload import help_text
@@ -80,12 +80,8 @@ def extract_query(
 class BotRunner:
     def __init__(self, cfg: Settings) -> None:
         self.cfg = cfg
-        self.search_service = SearchService(
-            kb_path=cfg.kb_path,
-            base_url=cfg.eva_base,
-            max_results=cfg.search_max_results,
-            snippet_len=cfg.search_snippet_len,
-        )
+        self.knowledge = EvaKnowledgeService(cfg)
+        self.search_service = self.knowledge.fake
         self.cache = TTLCache(ttl=cfg.search_cache_ttl)
         self.queue = AsyncJobQueue(
             maxsize=100, workers=max(4, cfg.eva_max_concurrency)
@@ -347,6 +343,7 @@ class BotRunner:
             self.cfg.mattermost_url,
             self.cfg.mattermost_transport,
             f"mcp:{self.cfg.mcp_url}" if self.cfg.mcp_enabled else "direct",
+            self.knowledge.backend,
             self.search_service.kb.kb_path,
         )
 
@@ -398,6 +395,7 @@ class BotRunner:
         await self.queue.stop()
         if self.client:
             await self.client.close()
+        await self.knowledge.close()
         logger.info("Бот остановлен")
 
 

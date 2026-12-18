@@ -42,7 +42,8 @@ def format_search_response(
     attachments: List[Dict[str, Any]] = []
     for item in items:
         tags = getattr(item, "tags", None) or []
-        footer_parts = ["Fake KB", getattr(item, "code", "")]
+        source = getattr(item, "source", "") or "Fake KB"
+        footer_parts = [source, getattr(item, "code", "")]
         updated = getattr(item, "updated", "")
         if updated:
             footer_parts.append(f"обновлён {updated}")

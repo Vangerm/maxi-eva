@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from contextlib import asynccontextmanager
 from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, Request
@@ -10,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from app.cache import TTLCache
 from app.config import Settings, get_settings
-from app.eva.search import SearchService
+from app.eva.service import EvaKnowledgeService
 from app.formatting import format_error, format_search_response
 from app.mattermost.payload import help_text, parse_payload
 from app.mattermost.verify import verify_token
@@ -28,19 +29,25 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
 
-    app = FastAPI(title="Maxi-Eva Mattermost bot", version="0.1.0")
+    knowledge = EvaKnowledgeService(cfg)
+    search_service = knowledge.fake
 
-    search_service = SearchService(
-        kb_path=cfg.kb_path,
-        base_url=cfg.eva_base,
-        max_results=cfg.search_max_results,
-        snippet_len=cfg.search_snippet_len,
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        await knowledge.close()
+
+    app = FastAPI(
+        title="Maxi-Eva Mattermost bot",
+        version="0.2.0",
+        lifespan=lifespan,
     )
     cache = TTLCache(ttl=cfg.search_cache_ttl)
     eva_semaphore = asyncio.Semaphore(cfg.eva_max_concurrency)
     mcp_client = MCPKnowledgeClient(cfg) if cfg.mcp_enabled else None
 
     app.state.settings = cfg
+    app.state.knowledge = knowledge
     app.state.search_service = search_service
     app.state.cache = cache
     app.state.eva_semaphore = eva_semaphore
@@ -48,12 +55,9 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     @app.get("/healthz")
     async def healthz() -> Dict[str, Any]:
-        return {
-            "status": "ok",
-            "kb_documents": len(search_service.kb.all()),
-            "kb_path": str(search_service.kb.kb_path),
-            "mcp_enabled": cfg.mcp_enabled,
-        }
+        info = await knowledge.health()
+        info["mcp_enabled"] = cfg.mcp_enabled
+        return info
 
     @app.post("/integrations/mattermost/eva-search")
     async def eva_search(request: Request) -> JSONResponse:
@@ -98,7 +102,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 async with eva_semaphore:
                     if mcp_client is not None:
                         return await mcp_client.search(query, limit=cfg.search_max_results)
-                    return await asyncio.to_thread(search_service.search, query)
+                    return await knowledge.search(query, limit=cfg.search_max_results)
 
             results = await asyncio.wait_for(
                 cache.get_or_create(cache_key, run_search),

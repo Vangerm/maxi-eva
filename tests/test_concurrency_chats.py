@@ -42,6 +42,7 @@ class FakeMattermostClient:
 async def test_multiple_users_different_chats_isolated():
     cfg = dataclasses.replace(
         load_settings(),
+        eva_mode="fake",
         mcp_enabled=False,
         kb_path=PROJECT_ROOT / "data" / "kb",
         search_cache_ttl=0,

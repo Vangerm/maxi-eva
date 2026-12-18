@@ -20,6 +20,7 @@ class SearchResult:
     tags: List[str] = None  # type: ignore[assignment]
     score: int = 0
     url: str = ""
+    source: str = ""
 
     def __post_init__(self) -> None:
         if self.tags is None:
@@ -126,6 +127,7 @@ class SearchService:
                     tags=list(doc.tags),
                     score=score,
                     url=f"{self.base_url}/project/Document/{doc.code}",
+                    source="Fake KB",
                 )
             )
         return results

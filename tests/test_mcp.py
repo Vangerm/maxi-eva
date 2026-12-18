@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -26,13 +27,14 @@ async def test_mcp_stdio_server_search_tool():
         command=sys.executable,
         args=["-m", "app.mcp_server", "--transport", "stdio"],
         cwd=str(PROJECT_ROOT),
+        env={**os.environ, "EVA_MODE": "fake"},
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             tools = await session.list_tools()
             names = {t.name for t in tools.tools}
-            assert {"search_eva", "answer_eva_question", "health_eva"} <= names
+            assert {"search_eva", "answer_eva_question", "health_eva", "get_eva_document", "list_eva_projects", "list_eva_tasks", "list_eva_documents"} <= names
 
             result = await session.call_tool(
                 "search_eva", {"query": "регламент отпусков", "limit": 2}

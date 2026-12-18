@@ -47,12 +47,19 @@ class Settings:
     mattermost_poll_interval: float
     mm_response_type: str
 
-    # EvaTeam (пока используется только как база для ссылок)
+    # EvaTeam API: mode = auto | api | fake
+    eva_mode: str
     eva_base: str
     eva_token: str
     eva_verify_ssl: bool
     eva_ca_bundle: str
     eva_timeout: int
+    eva_max_retries: int
+
+    # Бот выгрузки данных Eva -> локальное хранилище (JSON)
+    eva_sync_path: Path
+    eva_sync_interval: int
+    eva_sync_entities: str
 
     # MCP-сервер между ботом Mattermost и поиском по Eva/локальной моделью
     mcp_enabled: bool
@@ -76,6 +83,11 @@ def load_settings() -> Settings:
     if not kb_path.is_absolute():
         kb_path = PROJECT_ROOT / kb_path
 
+    sync_raw = os.getenv("EVA_SYNC_PATH", "data/eva")
+    sync_path = Path(sync_raw)
+    if not sync_path.is_absolute():
+        sync_path = PROJECT_ROOT / sync_path
+
     return Settings(
         app_env=os.getenv("APP_ENV", "dev").strip().lower(),
         log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
@@ -89,11 +101,18 @@ def load_settings() -> Settings:
         mattermost_transport=os.getenv("MATTERMOST_TRANSPORT", "polling").strip().lower(),
         mattermost_poll_interval=float(os.getenv("MATTERMOST_POLL_INTERVAL", "1.5")),
         mm_response_type=os.getenv("MM_RESPONSE_TYPE", "ephemeral").strip(),
+        eva_mode=os.getenv("EVA_MODE", "auto").strip().lower(),
         eva_base=os.getenv("EVA_BASE", "https://eva.example").rstrip("/"),
         eva_token=os.getenv("EVA_TOKEN", "").strip(),
         eva_verify_ssl=_bool("EVA_VERIFY_SSL", True),
         eva_ca_bundle=os.getenv("EVA_CA_BUNDLE", "").strip(),
         eva_timeout=_int("EVA_TIMEOUT", 15),
+        eva_max_retries=_int("EVA_MAX_RETRIES", 2),
+        eva_sync_path=sync_path,
+        eva_sync_interval=_int("EVA_SYNC_INTERVAL", 300),
+        eva_sync_entities=os.getenv(
+            "EVA_SYNC_ENTITIES", "projects,tasks,documents,users"
+        ).strip(),
         mcp_enabled=_bool("MCP_ENABLED", False),
         mcp_url=os.getenv("MCP_URL", "http://127.0.0.1:8765/mcp").strip(),
         mcp_timeout=float(os.getenv("MCP_TIMEOUT", "15")),
@@ -122,3 +141,20 @@ def reset_settings_cache() -> None:
     """Для тестов: сбросить закэшированный объект настроек."""
     global _settings
     _settings = None
+
+
+def use_eva_api(cfg: Settings) -> bool:
+    """Использовать ли реальный EvaTeam API вместо фейковой базы data/kb.
+
+    ``EVA_MODE=api`` — всегда API (ошибка, если нет токена);
+    ``EVA_MODE=fake`` — всегда локальная база;
+    ``EVA_MODE=auto`` — API, если задан непустой токен и адрес не пример.
+    """
+    mode = (cfg.eva_mode or "auto").strip().lower()
+    if mode == "api":
+        return True
+    if mode == "fake":
+        return False
+    token = (cfg.eva_token or "").strip()
+    base = (cfg.eva_base or "").strip().lower()
+    return bool(token) and bool(base) and "example" not in base
