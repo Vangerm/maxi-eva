@@ -107,6 +107,7 @@ class MCPKnowledgeClient:
                     tags=list(doc.get("tags") or []),
                     score=int(doc.get("score") or 0),
                     url=str(doc.get("url") or ""),
+                    source=str(doc.get("source") or ""),
                 )
             )
         return results

@@ -88,6 +88,7 @@ source .venv/bin/activate
 # smoke-проверки
 python scripts/check_mattermost.py
 python scripts/check_eva_api.py
+python scripts/check_bot.py            # бэкенд + пробный поиск перед запуском бота
 
 # тесты
 pytest
@@ -219,6 +220,7 @@ make run        # FastAPI endpoint
 make mcp        # MCP-сервер (порт 8765)
 make bot        # локальный раннер бота
 make check-eva  # smoke-проверка EvaTeam API
+make check-bot  # предстартовая проверка бота (бэкенд + тестовый поиск)
 make sync       # выгрузка Eva API один раз
 make sync-loop  # цикл выгрузки Eva API
 make bench      # нагрузочный тест

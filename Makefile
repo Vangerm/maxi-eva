@@ -4,7 +4,7 @@ PYTEST ?= .venv/bin/pytest
 UVICORN ?= .venv/bin/uvicorn
 ENV_FILE ?= .env.example
 
-.PHONY: help venv install test run mcp bot bench check-eva sync sync-loop docker-build docker-run docker-up docker-down
+.PHONY: help venv install test run mcp bot bench check-eva check-bot sync sync-loop docker-build docker-run docker-up docker-down
 
 help:
 	@echo "Доступные цели:"
@@ -15,6 +15,7 @@ help:
 	@echo "  make mcp           — запустить MCP-сервер (Streamable HTTP, :8765/mcp)"
 	@echo "  make bot           — запустить локального бота (polling/websocket)"
 	@echo "  make check-eva     — проверить доступ к EvaTeam API (smoke)"
+	@echo "  make check-bot     — предстартовая проверка бота (бэкенд + поиск)"
 	@echo "  make sync          — выгрузить данные Eva API один раз в data/eva"
 	@echo "  make sync-loop     — запустить цикл выгрузки Eva API"
 	@echo "  make bench         — нагрузочный тест одновременных запросов/чатов"
@@ -43,6 +44,9 @@ bot:
 
 check-eva:
 	$(PYTHON) scripts/check_eva_api.py
+
+check-bot:
+	$(PYTHON) scripts/check_bot.py
 
 sync:
 	$(PYTHON) -m app.eva.sync --once

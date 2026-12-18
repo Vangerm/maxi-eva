@@ -43,6 +43,7 @@ async def test_mcp_stdio_server_search_tool():
             payload = _extract_payload(result)
             docs = payload["documents"]
             assert docs and docs[0]["code"] == "DOC-000101"
+            assert docs[0]["source"] == "Fake KB"
 
             health = await session.call_tool("health_eva", {})
             assert _extract_payload(health)["status"] == "ok"
