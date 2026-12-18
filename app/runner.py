@@ -107,7 +107,9 @@ class BotRunner:
                     return await self.mcp_client.search(
                         query, limit=self.cfg.search_max_results
                     )
-                return await asyncio.to_thread(self.search_service.search, query)
+                return await self.knowledge.search(
+                    query, limit=self.cfg.search_max_results
+                )
 
         key = f"search:{query.lower()}:{self.cfg.search_max_results}"
         return await self.cache.get_or_create(key, factory)
