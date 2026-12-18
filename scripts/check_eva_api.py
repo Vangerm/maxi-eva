@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Smoke-проверка EvaTeam API: токен, текущий пользователь, сущности.
+"""Smoke-проверка EvaTeam API: токен и выборки по сущностям.
 
 Примеры:
     python scripts/check_eva_api.py
     python scripts/check_eva_api.py --limit 5
+
+Примечание: метод User.getCurrentUser есть не на всех инстансах EvaTeam
+(может вернуть -32601 Method not found). Это не ошибка подключения —
+проверка продолжается на рабочих методах CmfProject/CmfDocument/CmfTask/CmfPerson.
 """
 from __future__ import annotations
 
@@ -18,6 +22,11 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from app.config import get_settings  # noqa: E402
 from app.eva.client import EvaApiError, EvaClient  # noqa: E402
+
+
+def _is_method_not_found(exc: EvaApiError) -> bool:
+    message = str(exc.message or "").lower()
+    return str(exc.code) == "-32601" or "method not found" in message
 
 
 async def main() -> int:
@@ -51,8 +60,13 @@ async def main() -> int:
                 me.get("email"),
             )
         except EvaApiError as exc:
-            print("getCurrentUser error:", exc)
-            return 1
+            if _is_method_not_found(exc):
+                print(
+                    "me: метод User.getCurrentUser не поддерживается на этом "
+                    "инстансе (-32601) — проверяю рабочие методы сущностей"
+                )
+            else:
+                print("me: предупреждение:", exc)
 
         checks = [
             (
@@ -89,7 +103,7 @@ async def main() -> int:
                     (item.get("code") or item.get("id"), item.get("name"))
                     for item in items[:3]
                 ]
-                print(f"{name}: ok, sample={sample}")
+                print(f"{name}: ok, count={len(items)}, sample={sample}")
             except EvaApiError as exc:
                 failed += 1
                 print(f"{name}: error: {exc}")
