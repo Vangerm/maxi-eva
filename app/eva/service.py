@@ -17,6 +17,7 @@ from app.config import Settings, use_eva_api
 from app.eva.api_search import EvaApiSearchService
 from app.eva.client import EvaApiError, EvaClient
 from app.eva.search import SearchResult, SearchService
+from app.eva.urls import build_document_url
 
 logger = logging.getLogger("app.eva.service")
 
@@ -51,6 +52,7 @@ class EvaKnowledgeService:
                 base_url=cfg.eva_base,
                 max_results=cfg.search_max_results,
                 snippet_len=cfg.search_snippet_len,
+                doc_url_template=cfg.eva_doc_url_template,
             )
 
     @property
@@ -116,7 +118,11 @@ class EvaKnowledgeService:
                         "content": doc.content,
                         "updated": doc.updated,
                         "tags": list(doc.tags),
-                        "url": f"{self.cfg.eva_base}/project/Document/{doc.code}",
+                        "url": build_document_url(
+                            self.cfg.eva_base,
+                            doc.code,
+                            template=self.cfg.eva_doc_url_template,
+                        ),
                     }
             return None
         assert self.client is not None
@@ -130,7 +136,12 @@ class EvaKnowledgeService:
             "content": str(content),
             "updated": str(doc.get("cmf_modified_at") or ""),
             "tags": [],
-            "url": f"{self.cfg.eva_base}/project/Document/{doc.get('code') or code}",
+            "url": build_document_url(
+                self.cfg.eva_base,
+                str(doc.get("code") or code),
+                doc_id=str(doc.get("id") or ""),
+                template=self.cfg.eva_doc_url_template,
+            ),
         }
 
     async def list_projects(self, limit: int = 50) -> List[Dict[str, Any]]:
@@ -220,7 +231,12 @@ class EvaKnowledgeService:
                 "code": str(item.get("code") or ""),
                 "title": str(item.get("name") or ""),
                 "updated": str(item.get("cmf_modified_at") or ""),
-                "url": f"{self.cfg.eva_base}/project/Document/{item.get('code') or ''}",
+                "url": build_document_url(
+                    self.cfg.eva_base,
+                    str(item.get("code") or ""),
+                    doc_id=str(item.get("id") or ""),
+                    template=self.cfg.eva_doc_url_template,
+                ),
             }
             for item in items
         ]

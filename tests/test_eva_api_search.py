@@ -79,7 +79,7 @@ async def test_api_search_by_name_and_text():
     assert top.code == "DOC-000101"
     assert top.title == "Регламент отпусков"
     assert top.source == "EvaWiki"
-    assert top.url == "https://eva.test/project/Document/DOC-000101"
+    assert top.url == "https://eva.test/docs/CmfDocument:1/DOC-000101"
     assert "14 календарных дней" in top.snippet
     assert "<p>" not in top.snippet
     assert filters_seen and filters_seen[0] == [["name", "ILIKE", "%отпуск%"]]
@@ -151,3 +151,26 @@ async def test_api_search_falls_back_to_like():
         await service.client.close()
     assert "ILIKE" in seen and "LIKE" in seen
     assert results and results[0].code == "DOC-000102"
+
+
+def test_build_document_url_custom_and_fallback():
+    from app.eva.urls import build_document_url
+
+    assert (
+        build_document_url("https://eva.test", "DOC-1", doc_id="CmfDocument:abc")
+        == "https://eva.test/docs/CmfDocument:abc/DOC-1"
+    )
+    assert (
+        build_document_url(
+            "https://eva.test",
+            "DOC-1",
+            doc_id="CmfDocument:abc",
+            template="{base}/docs/maksidom/{code}",
+        )
+        == "https://eva.test/docs/maksidom/DOC-1"
+    )
+    # без id (фейковая база) — старый маршрут
+    assert (
+        build_document_url("https://eva.test", "DOC-1")
+        == "https://eva.test/project/Document/DOC-1"
+    )

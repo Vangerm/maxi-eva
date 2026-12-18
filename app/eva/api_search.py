@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from app.eva.client import EvaApiError, EvaClient, _as_list
 from app.eva.search import CODE_RE, SearchResult, _make_snippet, _normalize
+from app.eva.urls import DEFAULT_DOC_URL_TEMPLATE, build_document_url
 
 logger = logging.getLogger("app.eva.api_search")
 
@@ -57,11 +58,13 @@ class EvaApiSearchService:
         base_url: str = "",
         max_results: int = 5,
         snippet_len: int = 300,
+        doc_url_template: str = DEFAULT_DOC_URL_TEMPLATE,
     ) -> None:
         self.client = client
         self.base_url = (base_url or client.base_url).rstrip("/")
         self.max_results = max_results
         self.snippet_len = snippet_len
+        self.doc_url_template = doc_url_template or DEFAULT_DOC_URL_TEMPLATE
 
     async def _list_by_text(
         self,
@@ -190,7 +193,12 @@ class EvaApiSearchService:
                     updated=_date_str(doc.get("cmf_modified_at") or doc.get("updated")),
                     tags=[],
                     score=scores.get(code, 0),
-                    url=f"{self.base_url}/project/Document/{code}",
+                    url=build_document_url(
+                        self.base_url,
+                        code,
+                        doc_id=str(doc.get("id") or ""),
+                        template=self.doc_url_template,
+                    ),
                     source="EvaWiki",
                 )
             )

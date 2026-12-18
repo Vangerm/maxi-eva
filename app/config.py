@@ -55,6 +55,7 @@ class Settings:
     eva_ca_bundle: str
     eva_timeout: int
     eva_max_retries: int
+    eva_doc_url_template: str
 
     # Бот выгрузки данных Eva -> локальное хранилище (JSON)
     eva_sync_path: Path
@@ -108,6 +109,9 @@ def load_settings() -> Settings:
         eva_ca_bundle=os.getenv("EVA_CA_BUNDLE", "").strip(),
         eva_timeout=_int("EVA_TIMEOUT", 15),
         eva_max_retries=_int("EVA_MAX_RETRIES", 2),
+        eva_doc_url_template=os.getenv(
+            "EVA_DOC_URL_TEMPLATE", "{base}/docs/{id}/{code}"
+        ).strip(),
         eva_sync_path=sync_path,
         eva_sync_interval=_int("EVA_SYNC_INTERVAL", 300),
         eva_sync_entities=os.getenv(

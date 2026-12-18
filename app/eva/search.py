@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from app.eva.fake_store import Document, KnowledgeBase
+from app.eva.urls import build_document_url
 
 CODE_RE = re.compile(r"\bDOC-\d+\b", re.IGNORECASE)
 
@@ -126,7 +127,7 @@ class SearchService:
                     updated=doc.updated,
                     tags=list(doc.tags),
                     score=score,
-                    url=f"{self.base_url}/project/Document/{doc.code}",
+                    url=build_document_url(self.base_url, doc.code),
                     source="Fake KB",
                 )
             )
