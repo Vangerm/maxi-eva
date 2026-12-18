@@ -336,16 +336,45 @@ class BotRunner:
         me = await self.client.get_me()
         self.bot_id = str(me.get("id") or "")
         self.bot_username = str(me.get("username") or self.bot_username)
+        mcp_backend = ""
+        if self.mcp_client is not None:
+            try:
+                health = await asyncio.wait_for(
+                    self.mcp_client.health(),
+                    timeout=min(5.0, float(self.cfg.mcp_timeout)),
+                )
+                mcp_backend = str(health.get("backend") or "")
+            except Exception as exc:
+                logger.warning(
+                    "MCP-сервер %s недоступен при старте: %s",
+                    self.cfg.mcp_url,
+                    exc,
+                )
+
+        search_via = (
+            f"mcp:{self.cfg.mcp_url}({mcp_backend or 'unknown'})"
+            if self.cfg.mcp_enabled
+            else "direct"
+        )
+        effective_backend = mcp_backend if self.cfg.mcp_enabled and mcp_backend else self.knowledge.backend
         logger.info(
-            "Бот запущен: id=%s username=%s url=%s transport=%s backend=%s kb=%s",
+            "Бот запущен: id=%s username=%s url=%s transport=%s search_via=%s "
+            "backend=%s local_backend=%s kb=%s",
             self.bot_id,
             self.bot_username,
             self.cfg.mattermost_url,
             self.cfg.mattermost_transport,
-            f"mcp:{self.cfg.mcp_url}" if self.cfg.mcp_enabled else "direct",
+            search_via,
+            effective_backend,
             self.knowledge.backend,
             self.search_service.kb.kb_path,
         )
+        if effective_backend == "fake_kb":
+            logger.warning(
+                "Бот использует ФЕЙКОВУЮ базу data/kb. Для Eva API: "
+                "EVA_MODE=api, EVA_BASE=https://eva.dc0.maxidom.ru, EVA_TOKEN=..., "
+                "MCP_ENABLED=false (или перезапустите MCP-сервер с тем же !env)."
+            )
 
         # Ждём сигнал остановки.
         loop = asyncio.get_running_loop()
